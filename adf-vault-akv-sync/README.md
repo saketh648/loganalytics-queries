@@ -3,8 +3,8 @@
 Two pipelines. Import child first, then parent. Publish child first, then parent.
 
 ## Files
-- `sync-aws-to-akv.json` — parent. Lists secrets under `secret/protected/prod/AWS`, reads each one, calls the child once per secret.
-- `sync-one-aws-secret-to-akv.json` — child. One AKV secret per KV key, named `<secret>-<key>`.
+- `sync-aws-to-akv.json` — parent. Lists secrets under `protected/prod/AWS`, reads each one, calls the child once per secret.
+- `sync-one-aws-secret-to-akv.json` — child. One AKV secret per KV key, named `aws-<secret>-<key>`.
 - `sync-kv-to-akv.json` — parent for `prod/moneymovement` (original).
 - `sync-one-kv-secret-to-akv.json` — child for `prod/moneymovement` (original).
 
@@ -12,11 +12,11 @@ Two pipelines. Import child first, then parent. Publish child first, then parent
 `["AccessKeyId","CreateDate","SecretAccessKey","Status","UserName"]`
 
 AKV names created, e.g. for a Vault secret `myapp`:
-- `myapp-AccessKeyId`
-- `myapp-SecretAccessKey`
-- `myapp-CreateDate`
-- `myapp-Status`
-- `myapp-UserName`
+- `aws-myapp-AccessKeyId`
+- `aws-myapp-SecretAccessKey`
+- `aws-myapp-CreateDate`
+- `aws-myapp-Status`
+- `aws-myapp-UserName`
 
 ## How change detection works
 - Vault KV v2 `metadata.version` is compared with the AKV tag `vault_version`.
@@ -26,11 +26,12 @@ AKV names created, e.g. for a Vault secret `myapp`:
 
 ## Parameters (parent)
 - `vault_url`, `vault_namespace`, `role_id`, `approle_secret_id_name`, `akv_url`, `logic_app_url` — fill with your real values in ADF, not in this repo.
-- `kv_mount` = `secret`, `kv_path` = `protected/prod/AWS`
+- `kv_mount` = `protected`, `kv_path` = `prod/AWS`
 - `key_names_json` = AWS keys above
-- `send_email` = true
+- `akv_name_prefix` = `aws-` (dash, not underscore - AKV rejects `_`)
+- `send_email` = false by default; set true only after `logic_app_url` is filled in
 
-AppRole needs read on `secret/metadata/protected/prod/AWS` and `secret/data/protected/prod/AWS/*`.
+AppRole (machine identity, human users cannot read `protected/`) needs list/read on `protected/metadata/prod/AWS` and read on `protected/data/prod/AWS/*`. Copy `vault_url`, `vault_namespace`, `role_id`, `approle_secret_id_name` and `akv_url` from your working prod protected Azure pipeline. Debug the parent only - debugging the child alone leaves `secret_name` empty and makes AKV names like `-Status`.
 
 ## ADF limits this design works around
 - No `keys()` function in ADF pipeline expressions — the child loops over `key_names_json` instead.

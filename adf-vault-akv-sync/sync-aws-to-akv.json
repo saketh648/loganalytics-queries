@@ -1,7 +1,7 @@
 {
   "name": "sync-aws-to-akv",
   "properties": {
-    "description": "Parent: sync HashiCorp Vault KV v2 secrets under secret/protected/prod/AWS into Azure Key Vault. Lists secrets, reads each one, then calls child sync-one-aws-secret-to-akv once per secret (ADF cannot nest ForEach inside ForEach). Child loops over key_names_json - AccessKeyId, CreateDate, SecretAccessKey, Status, UserName. All Web activities run on adfselfhostexcldir-special-projects. Sends one completion email via Logic App listing secrets processed.",
+    "description": "Parent: sync ALL HashiCorp Vault KV v2 secrets under protected/prod/AWS to Azure Key Vault. Lists protected/metadata/prod/AWS, reads each secret from protected/data/prod/AWS/<secret>, calls sync-one-aws-secret-to-akv once per secret. Keys: AccessKeyId, CreateDate, SecretAccessKey, Status, UserName. AKV names: aws-<secret>-<key>. Schedule this parent only, never the child alone.",
     "parameters": {
       "vault_url": {
         "type": "string",
@@ -13,15 +13,15 @@
       },
       "kv_mount": {
         "type": "string",
-        "defaultValue": "secret"
+        "defaultValue": "protected"
       },
       "kv_path": {
         "type": "string",
-        "defaultValue": "protected/prod/AWS"
+        "defaultValue": "prod/AWS"
       },
       "akv_name_prefix": {
         "type": "string",
-        "defaultValue": ""
+        "defaultValue": "aws-"
       },
       "role_id": {
         "type": "string",
@@ -41,7 +41,7 @@
       },
       "send_email": {
         "type": "bool",
-        "defaultValue": true
+        "defaultValue": false
       },
       "key_names_json": {
         "type": "string",
@@ -49,9 +49,6 @@
       }
     },
     "variables": {
-      "changes": {
-        "type": "Array"
-      },
       "current_secret": {
         "type": "String"
       },
