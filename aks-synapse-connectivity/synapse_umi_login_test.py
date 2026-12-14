@@ -63,11 +63,11 @@ try:
         conn_str,
         attrs_before={1256: token_struct},  # SQL_COPT_SS_ACCESS_TOKEN
     ) as conn:
+        # Dedicated SQL pool rejects "CURRENT_USER AS ..." in this query,
+        # so keep the probe query to the simplest supported form.
         row = conn.cursor().execute(
-            "SELECT DB_NAME() AS db_name, CURRENT_USER AS current_user"
+            "SELECT DB_NAME() AS db_name"
         ).fetchone()
-        st.success(
-            f"SQL login successful: {row.db_name}, {row.current_user}"
-        )
+        st.success(f"SQL login successful: {row[0]}")
 except Exception as e:
     st.error(f"SQL login failed: {e}")
