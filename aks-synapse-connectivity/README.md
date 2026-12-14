@@ -32,8 +32,13 @@ Use the FQDN in connection strings, not the private IP directly.
 1. **DNS** — hostname resolves to the approved private endpoint IP.
    A `100.x` address can be correct if the PE subnet uses that range.
 2. **TCP 1433** — run `synapse_dns_tcp_test.py` inside the AKS pod.
-   - Success: network/NSG is already open. Do not add an NSG rule.
+   - Success: gateway port is open, but this alone does not prove the
+     full SQL handshake. Azure clients can be redirected from 1433 to a
+     node port in 11000-11999, so egress must allow that range too.
    - Timeout: check NSG and AKS egress NetworkPolicy (see below).
+   - ODBC `08001` error 26, handshake failure before login, with TCP 1433
+     open: check redirect ports 11000-11999 first, then dedicated pool
+     status (Online, not paused/resuming) and connection limits.
 3. **UMI login** — only after TCP succeeds, run
    `synapse_umi_login_test.py` inside the AKS pod. A token failure means
    the pod is not receiving the UMI correctly. A
@@ -46,7 +51,7 @@ Use the FQDN in connection strings, not the private IP directly.
    UMI needs `db_datareader` (dedicated pool: `sp_addrolemember`) or a
    table-level `GRANT SELECT`.
 
-## NSG rule (only if TCP times out)
+## NSG rule (if TCP times out or handshake fails before login)
 
 NSG is Azure VNet infrastructure: change it in the Azure Portal or the
 network team's IaC, not in application code. If the AKS platform also has
@@ -55,7 +60,12 @@ destination there too; neither layer overrides a deny in the other.
 
 - Outbound on AKS node/pod subnet NSG: source = AKS subnet CIDR,
   destination = private endpoint subnet CIDR (or PE IP `/32`),
-  TCP 1433, Allow, priority before any Deny rule.
+  TCP 1433 and 11000-11999, Allow, priority before any Deny rule.
+  The 11000-11999 range is for the SQL redirect to the node hosting the
+  database; proxy-only clients need only 1433, which is why a laptop can
+  work while an AKS pod fails the handshake. Apply the same ports in any
+  Azure Firewall network rule and Kubernetes NetworkPolicy egress
+  (`port: 11000`, `endPort: 11999`).
 - Inbound on the private endpoint subnet NSG: reverse direction, only
   effective if network policies are enabled on the PE subnet
   (VNet -> Subnets -> PE subnet -> Network Policy for Private Endpoints
