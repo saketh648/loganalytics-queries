@@ -63,9 +63,13 @@ Dedicated SQL pool, run in the target database:
 
 ```sql
 CREATE USER [<umi-name>] FROM EXTERNAL PROVIDER;
-ALTER ROLE db_datareader ADD MEMBER [<umi-name>];
--- add db_datawriter only if the app writes
+EXEC sp_addrolemember 'db_datareader', '<umi-name>';
+-- add db_datawriter the same way only if the app writes
 ```
+
+Note: dedicated SQL pool does not accept
+`ALTER ROLE ... ADD MEMBER` (incorrect syntax near `ADD`); use
+`sp_addrolemember` there. Serverless below does accept `ALTER ROLE`.
 
 Serverless SQL pool, first in `master`, then in the target database:
 
