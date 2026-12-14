@@ -39,6 +39,12 @@ Use the FQDN in connection strings, not the private IP directly.
    the pod is not receiving the UMI correctly. A
    `Login failed for user '<token-identified principal>'` error means the
    network path and identity work, and the UMI lacks a SQL user/role.
+4. **Table read** — run `synapse_top5_reader_app.py` with `SYNAPSE_SERVER`,
+   `SYNAPSE_DATABASE`, and `SYNAPSE_TABLE` set. It reads `SELECT TOP 5 *`
+   from the table and displays the rows. `TOP 5` without `ORDER BY`
+   returns any 5 rows. A permission-denied error at this stage means the
+   UMI needs `db_datareader` (dedicated pool: `sp_addrolemember`) or a
+   table-level `GRANT SELECT`.
 
 ## NSG rule (only if TCP times out)
 
