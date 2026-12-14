@@ -34,9 +34,11 @@ Use the FQDN in connection strings, not the private IP directly.
 2. **TCP 1433** — run `synapse_dns_tcp_test.py` inside the AKS pod.
    - Success: network/NSG is already open. Do not add an NSG rule.
    - Timeout: check NSG and AKS egress NetworkPolicy (see below).
-3. **UMI login** — only after TCP succeeds. A
+3. **UMI login** — only after TCP succeeds, run
+   `synapse_umi_login_test.py` inside the AKS pod. A token failure means
+   the pod is not receiving the UMI correctly. A
    `Login failed for user '<token-identified principal>'` error means the
-   network path works and the UMI lacks a SQL user/role.
+   network path and identity work, and the UMI lacks a SQL user/role.
 
 ## NSG rule (only if TCP times out)
 
