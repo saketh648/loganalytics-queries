@@ -13,11 +13,18 @@ Binary copies file bytes as-is: CSV today, parquet tomorrow, JSON, manifest.
 | `p_batch_id` | String | `20261216_001` |
 | `p_data_file_pattern` | String | `*.csv` (parquet: `*.parquet`) |
 
-## Dataset parameters (both Binary datasets)
+## Dataset parameters
 
-`container`, `folderPath`, `fileName` — all String.
+Source Binary dataset: `container`, `folderPath`, `fileName` — all String.
 File path: container `@dataset().container`, directory `@dataset().folderPath`,
 file name `@dataset().fileName`. Compression: None.
+
+Sink Binary dataset: only `container` and `folderPath`. Do NOT add a
+`fileName` parameter to the sink dataset and leave its file name box blank.
+A sink fileName parameter makes ADF treat sink as a file, causing
+"Binary copy does not support copying from folder to file" and
+"No value provided for parameter fileName". Blank sink file name +
+Preserve hierarchy = folder-to-folder copy keeping source file names.
 
 ## Sink folderPath expression (the fix)
 
@@ -45,13 +52,13 @@ ADF creates the folders automatically on copy. Do not pre-create `incoming`.
 1. `Copy_Data`
    - Source dataset: source container, folderPath = source folder,
      fileName = `@pipeline().parameters.p_data_file_pattern`
-   - Sink dataset: landing container, folderPath = expression above,
-     fileName = blank
+   - Sink dataset: landing container, folderPath = expression above
+     (sink dataset has no fileName parameter at all)
    - Copy behavior: Preserve hierarchy, Recursive: checked
    - Wildcard belongs on source only, never sink file name
 2. `Copy_Manifest`
    - Same datasets and sink folderPath expression
-   - Source fileName = `_manifest.json`, sink fileName = blank
+   - Source fileName = `_manifest.json`; sink has no fileName parameter
    - Dependency on Copy_Data: Succeeded — manifest lands last
 
 ## Manifest contract
