@@ -125,7 +125,7 @@ for manifest_path in manifest_paths:
         df.withColumn("_tenant", F.lit(tenant))
           .withColumn("_source_name", F.lit(source_name))
           .withColumn("_batch_id", F.lit(batch_id))
-          .withColumn("_source_file", F.input_file_name())
+          .withColumn("_source_file", F.col("_metadata.file_path"))
           .withColumn("_manifest_path", F.lit(manifest_path))
           .withColumn("_ingested_at", F.current_timestamp())
     )
