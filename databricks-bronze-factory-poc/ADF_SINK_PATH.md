@@ -21,9 +21,12 @@ file name `@dataset().fileName`. Compression: None.
 
 ## Sink folderPath expression (the fix)
 
-Set sink dataset `folderPath` to this expression — not just the team folder.
-Landing at team root creates no `incoming/` folder and the Databricks job
-finds nothing.
+Important: do NOT paste this expression inside the dataset definition.
+ADF rejects `pipeline()` parameters inside a dataset. Dataset definition only
+uses `@dataset().container`, `@dataset().folderPath`, `@dataset().fileName`.
+Paste the expression below in the pipeline Copy activity, as the value passed
+to the sink dataset's `folderPath` parameter. Landing at team root creates no
+`incoming/` folder and the Databricks job finds nothing.
 
 ```text
 @concat(pipeline().parameters.p_team_folder, '/incoming/', pipeline().parameters.p_source_name, '/batch_', pipeline().parameters.p_batch_id)
