@@ -1,0 +1,69 @@
+# POC medallion job. run_as (tenant SP) is set on the bundle target, e.g.:
+#   targets:
+#     prod:
+#       run_as:
+#         service_principal_name: <tenant-sp>
+# Only the SP can read the landing external location and write
+# bronze/silver/gold, so this job must never run as a personal ID in real mode.
+# ADF cannot trigger Databricks. Start this job by manual UI run (POC),
+# file-arrival trigger, or schedule. Uncomment ONE of these in dev and test:
+#      trigger:
+#        file_arrival:
+#          url: ${var.source_path}
+#      # schedule:
+#      #   quartz_cron_expression: "0 0 * * * ?"  # hourly, after ADF landing window
+#      #   timezone_id: America/New_York
+#      #   pause_status: PAUSED
+# Replace every <placeholder>. Same job for every tenant; only variables change.
+resources:
+  jobs:
+    poc_medallion:
+      name: poc_medallion_${var.tenant}
+      parameters:
+        - name: tenant
+          default: ${var.tenant}
+        - name: source_path
+          default: ${var.source_path}
+        - name: bronze_table
+          default: ${var.bronze_table}
+        - name: silver_table
+          default: ${var.silver_table}
+        - name: gold_table
+          default: ${var.gold_table}
+      tasks:
+        - task_key: bronze_ingest
+          notebook_task:
+            notebook_path: ../src/01_bronze_ingest
+            base_parameters:
+              tenant: "{{job.parameters.tenant}}"
+              source_type: path
+              source_path: "{{job.parameters.source_path}}"
+              source_format: csv
+              bronze_table: "{{job.parameters.bronze_table}}"
+        - task_key: silver_transform
+          depends_on:
+            - task_key: bronze_ingest
+          notebook_task:
+            notebook_path: ../src/02_silver_transform
+            base_parameters:
+              bronze_table: "{{job.parameters.bronze_table}}"
+              silver_table: "{{job.parameters.silver_table}}"
+        - task_key: gold_aggregate
+          depends_on:
+            - task_key: silver_transform
+          notebook_task:
+            notebook_path: ../src/03_gold_aggregate
+            base_parameters:
+              silver_table: "{{job.parameters.silver_table}}"
+              gold_table: "{{job.parameters.gold_table}}"
+        - task_key: validate
+          depends_on:
+            - task_key: gold_aggregate
+          notebook_task:
+            notebook_path: ../src/04_validate
+            base_parameters:
+              bronze_table: "{{job.parameters.bronze_table}}"
+              silver_table: "{{job.parameters.silver_table}}"
+              gold_table: "{{job.parameters.gold_table}}"
+      # email_notifications: only eligible account-member recipients.
+      # Bundle deploys adding non-eligible recipients can fail (Feb 28, 2027 rules).

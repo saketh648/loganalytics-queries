@@ -1,0 +1,34 @@
+# Databricks Asset Bundle for the bronze factory POC.
+# Replace every <placeholder>. Same code promotes dev -> UAT -> prod;
+# only workspace, SP, and variables change. Native Git in Databricks is
+# NOT required: VS Code + Git repo is source of truth, CLI deploys one-way.
+bundle:
+  name: bronze_factory_poc
+
+variables:
+  tenant:
+    default: team_a
+  sources_json:
+    default: "[]"
+    description: Output of tools/generate_bronze_factory.py for this tenant
+
+include:
+  - resources/bronze_manifest_factory_job.yml
+  # Alternative Auto Loader factory (checkpoint-based, no manifest gate):
+  # - resources/bronze_factory_job.yml
+
+targets:
+  dev:
+    mode: development
+    workspace:
+      host: https://<dev-workspace>.cloud.databricks.com
+    variables:
+      tenant: team_a
+  prod:
+    mode: production
+    workspace:
+      host: https://<prod-workspace>.cloud.databricks.com
+    run_as:
+      service_principal_name: <tenant-service-principal>
+    variables:
+      tenant: team_a

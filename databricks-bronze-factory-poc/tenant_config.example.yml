@@ -1,0 +1,19 @@
+# Per-tenant config example. One shared template code base for all 10 tenants;
+# each tenant copies ONLY this config (as bundle variables), never the scripts.
+# Replace every <placeholder> with the tenant's real values.
+
+tenant: <team>                      # also the landing folder name
+landing_folder: <team>/poc_orders/  # ADF sink must write exactly here
+source_path: abfss://<container>@<storage-account>.dfs.core.windows.net/<team>/poc_orders/
+source_format: csv                  # csv | parquet | json, per source
+
+catalog: <catalog>
+bronze_table: <catalog>.bronze.poc_orders
+silver_table: <catalog>.silver.poc_orders
+gold_table: <catalog>.gold.poc_customer_summary
+scratch_schema: scratch             # personal-ID test tables: scratch.<user>__<layer>__<table>
+
+service_principal: <tenant-sp>      # only identity that reads landing, writes bronze/silver/gold
+deployers:                          # 1-2 people per team with VS Code + CLI + GitLab
+  - <deployer-1>
+  - <deployer-2>

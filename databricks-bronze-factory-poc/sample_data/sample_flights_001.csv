@@ -1,0 +1,4 @@
+flight_id,airline,origin,destination,departure_date,passengers
+FL1001,Example Air,CLT,ORD,2026-12-20,142
+FL1002,Example Air,CLT,DFW,2026-12-20,98
+FL1003,Example Air,ATL,CLT,2026-12-21,167

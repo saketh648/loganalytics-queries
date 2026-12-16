@@ -1,0 +1,36 @@
+# Whole-team bronze factory, manifest-driven variant.
+# One job per tenant, For-each over all registered tables. Each iteration
+# looks for manifests first, validates against registry parameters, loads
+# only listed files, records batch_id in the control table. Idempotent.
+# ADF cannot trigger Databricks: schedule this job, or file-arrival trigger
+# on the manifest folder if platform allows. run_as = tenant SP (bundle target).
+# Validate in dev first: databricks bundle validate -t dev
+resources:
+  jobs:
+    bronze_manifest_factory:
+      name: bronze_manifest_factory_${var.tenant}
+      max_concurrent_runs: 1
+      parameters:
+        - name: sources_json
+          default: ${var.sources_json}
+      # schedule:
+      #   quartz_cron_expression: "0 0/30 * * * ?"
+      #   timezone_id: America/New_York
+      #   pause_status: PAUSED
+      tasks:
+        - task_key: bronze_for_each_source
+          for_each_task:
+            inputs: "{{job.parameters.sources_json}}"
+            concurrency: 5
+            task:
+              task_key: bronze_one_table
+              notebook_task:
+                notebook_path: ../src/01c_bronze_manifest_load
+                base_parameters:
+                  tenant: "{{input.tenant}}"
+                  source_name: "{{input.source_name}}"
+                  source_path: "{{input.source_path}}"
+                  landing_root: "{{input.landing_root}}"
+                  source_format: "{{input.source_format}}"
+                  bronze_table: "{{input.bronze_table}}"
+                  control_table: "{{input.control_table}}"

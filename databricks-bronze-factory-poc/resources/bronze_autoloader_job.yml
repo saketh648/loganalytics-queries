@@ -1,0 +1,32 @@
+# Automated landing -> bronze job, one per tenant per source.
+# ADF cannot trigger Databricks, so this job starts itself:
+# file-arrival trigger if platform allows it, otherwise schedule.
+# run_as (tenant SP) is set on the bundle target. Only the SP can read
+# landing and write bronze. max_concurrent_runs=1 is part of idempotency:
+# two overlapping Auto Loader runs must never process the same folder.
+resources:
+  jobs:
+    bronze_autoloader:
+      name: bronze_${var.tenant}_${var.source_name}
+      max_concurrent_runs: 1
+      # Uncomment ONE after testing in dev:
+      # trigger:
+      #   file_arrival:
+      #     url: ${var.source_path}
+      # schedule:
+      #   quartz_cron_expression: "0 0/30 * * * ?"  # every 30 min
+      #   timezone_id: America/New_York
+      #   pause_status: PAUSED
+      tasks:
+        - task_key: bronze_autoloader
+          notebook_task:
+            notebook_path: ../src/01b_bronze_autoloader
+            base_parameters:
+              tenant: ${var.tenant}
+              source_name: ${var.source_name}
+              source_path: ${var.source_path}
+              source_format: ${var.source_format}
+              bronze_table: ${var.bronze_table}
+              checkpoint_path: ${var.checkpoint_path}
+              schema_evolution_mode: addNewColumns
+      # email_notifications: only eligible account-member recipients.

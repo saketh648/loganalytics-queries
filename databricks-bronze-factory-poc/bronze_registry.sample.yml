@@ -1,0 +1,31 @@
+# Sample registry for the POC. Replace team_a / main with real values.
+# One entry per source table. This file is the authority for what may load.
+sources:
+  - tenant: team_a
+    source_name: sample_flights
+    owner: owner@example.com
+    landing_path: team_a/incoming/sample_flights/
+    source_format: csv
+    file_pattern: "sample_flights_*.csv"
+    bronze_table: main.bronze.sample_flights
+    checkpoint_path: /Volumes/main/bronze/checkpoints/team_a/sample_flights/
+    control_table: main.bronze._ingestion_control
+    schema_evolution_mode: addNewColumns
+    schedule: "every 30 min"
+    freshness_sla_hours: 4
+    contains_pii: false
+    grant_bronze_select_to: team_a_group
+  - tenant: team_a
+    source_name: orders
+    owner: owner@example.com
+    landing_path: team_a/incoming/orders/
+    source_format: parquet
+    file_pattern: "orders_*.parquet"
+    bronze_table: main.bronze.orders
+    checkpoint_path: /Volumes/main/bronze/checkpoints/team_a/orders/
+    control_table: main.bronze._ingestion_control
+    schema_evolution_mode: addNewColumns
+    schedule: "hourly"
+    freshness_sla_hours: 4
+    contains_pii: false
+    grant_bronze_select_to: team_a_group

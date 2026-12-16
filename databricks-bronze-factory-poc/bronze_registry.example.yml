@@ -1,0 +1,18 @@
+# Bronze ingestion registry: one row/entry per tenant per source.
+# Regulation rule: no registry entry + approved config change = no pipeline.
+# Tenants do not create ad-hoc bronze tables or point a pipeline at another
+# team's folder. Platform/deployer reviews this config, deploys via bundle.
+sources:
+  - tenant: <team>                       # must match landing folder name
+    source_name: poc_orders              # logical name, used in job + table name
+    owner: <team-owner-email>            # accountable for schema changes / SLA
+    landing_path: <team>/incoming/poc_orders/
+    source_format: csv                   # csv | parquet | json
+    file_pattern: "poc_orders_*.csv"     # immutable, unique per batch, never overwrite
+    bronze_table: <catalog>.bronze.poc_orders
+    checkpoint_path: /Volumes/<catalog>/bronze/checkpoints/<team>/poc_orders/
+    schema_evolution_mode: addNewColumns # or failOnNewColumns for strict sources
+    schedule: "every 30 min"             # or file-arrival trigger if allowed
+    freshness_sla_hours: 4
+    contains_pii: false                  # if true: restrict bronze SELECT, mask first
+    grant_bronze_select_to: <team-group> # personal IDs read bronze, never write it
