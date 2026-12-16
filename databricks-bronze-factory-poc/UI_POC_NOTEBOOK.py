@@ -27,10 +27,17 @@ def list_recursive(path):
     return out
 
 def table_exists(name):
-    try:
-        spark.table(name); return True
-    except Exception:
-        return False
+    # spark.table() is lazy and does not fail for a missing table until an
+    # action/columns access, so use catalog API which checks existence now.
+    return spark.catalog.tableExists(name)
+
+def ensure_bronze_table(df, bronze_table):
+    """Create bronze table on first load for a source; no-op afterwards.
+    Schema comes from first batch files + metadata columns. Later batches
+    append with mergeSchema, so new source columns are added automatically."""
+    if not spark.catalog.tableExists(bronze_table):
+        print(f"Creating bronze table {bronze_table} (first load)")
+        df.limit(0).write.format("delta").mode("overwrite").saveAsTable(bronze_table)
 
 manifests = sorted(p for p in list_recursive(source_path)
                    if p.endswith("_manifest.json") or p.endswith(".manifest.json"))
@@ -70,13 +77,14 @@ for manifest_path in manifests:
     if m.get("total_rows") is not None:
         assert rows == int(m["total_rows"]), f"rows manifest={m['total_rows']} actual={rows}"
 
-    (df.withColumn("_tenant", F.lit(tenant))
+    bronze_df = (df.withColumn("_tenant", F.lit(tenant))
        .withColumn("_source_name", F.lit(source_name))
        .withColumn("_batch_id", F.lit(batch_id))
        .withColumn("_source_file", F.col("_metadata.file_path"))
        .withColumn("_manifest_path", F.lit(manifest_path))
-       .withColumn("_ingested_at", F.current_timestamp())
-       .write.format("delta").mode("append")
+       .withColumn("_ingested_at", F.current_timestamp()))
+    ensure_bronze_table(bronze_df, bronze_table)
+    (bronze_df.write.format("delta").mode("append")
        .option("mergeSchema", "true").saveAsTable(bronze_table))
 
     spark.sql(f"""INSERT INTO {control_table} VALUES (

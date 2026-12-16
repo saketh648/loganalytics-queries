@@ -48,21 +48,53 @@ CREATE TABLE IF NOT EXISTS {control_table} (
 ) USING DELTA
 """)
 
+_use_dbutils_fs = True
 def list_recursive(path):
+    """List files recursively. Prefer dbutils.fs; fall back to Unity Catalog
+    SQL LIST, which works with READ FILES on the external location when
+    direct URI access via dbutils.fs is denied (e.g. standard/serverless
+    compute without legacy ANY FILE)."""
+    global _use_dbutils_fs
+    if _use_dbutils_fs:
+        try:
+            out = []
+            for e in dbutils.fs.ls(path):
+                out.extend(list_recursive(e.path) if e.isDir() else [e.path])
+            return out
+        except Exception as e:
+            print(f"dbutils.fs.ls failed ({e}); falling back to SQL LIST")
+            _use_dbutils_fs = False
     out = []
-    for entry in dbutils.fs.ls(path):
-        if entry.isDir():
-            out.extend(list_recursive(entry.path))
+    safe_path = path.replace("'", "''")
+    for row in spark.sql(f"LIST '{safe_path}'").collect():
+        if row["size"] == 0:  # directory (LIST reports size 0 for directories)
+            try:
+                out.extend(list_recursive(row["path"].rstrip("/") + "/"))
+            except Exception:
+                out.append(row["path"])  # empty file, not a directory
         else:
-            out.append(entry.path)
+            out.append(row["path"])
     return out
 
-def table_exists(name):
+def read_manifest(path):
     try:
-        spark.table(name)
-        return True
+        return json.loads(dbutils.fs.head(path, 10_000_000))
     except Exception:
-        return False
+        text = "\n".join(r[0] for r in spark.read.text(path).collect())
+        return json.loads(text)
+
+def table_exists(name):
+    # spark.table() is lazy and does not fail for a missing table until an
+    # action/columns access, so use catalog API which checks existence now.
+    return spark.catalog.tableExists(name)
+
+def ensure_bronze_table(df, bronze_table):
+    """Create bronze table on first load for a source; no-op afterwards.
+    Schema comes from first batch files + metadata columns. Later batches
+    append with mergeSchema, so new source columns are added automatically."""
+    if not spark.catalog.tableExists(bronze_table):
+        print(f"Creating bronze table {bronze_table} (first load)")
+        df.limit(0).write.format("delta").mode("overwrite").saveAsTable(bronze_table)
 
 all_files = list_recursive(source_path)
 manifest_paths = sorted(
@@ -77,7 +109,7 @@ if not manifest_paths:
 # COMMAND ----------
 
 for manifest_path in manifest_paths:
-    manifest = json.loads(dbutils.fs.head(manifest_path, 10_000_000))
+    manifest = read_manifest(manifest_path)
 
     # Validate manifest against the registry parameters. Never trust a
     # manifest to write any table it names.
@@ -129,6 +161,7 @@ for manifest_path in manifest_paths:
           .withColumn("_manifest_path", F.lit(manifest_path))
           .withColumn("_ingested_at", F.current_timestamp())
     )
+    ensure_bronze_table(bronze_df, bronze_table)
     (bronze_df.write.format("delta").mode("append")
         .option("mergeSchema", "true").saveAsTable(bronze_table))
 
