@@ -6,6 +6,7 @@ the laptop network path and identity.
 Environment variables:
 
     SYNAPSE_SERVER=<workspace>.sql.azuresynapse.net
+    SYNAPSE_DATABASE=<dedicated-sql-pool-name>
     ALLOWED_SOURCE_PREFIXES=<cidr>,<cidr>   # optional, from NSG rule
 
 The pod IP check is indicative only: overlay networking or SNAT can make
@@ -51,9 +52,10 @@ if pod_ip and ALLOWED:
     if matches:
         st.success(f"Pod IP matches allowed source prefix: {matches}")
     else:
-        st.error(
+        st.warning(
             f"Pod IP {pod_ip} is NOT in allowed source prefixes {ALLOWED}. "
-            "NSG rule will not match this pod."
+            "With overlay networking the NSG may see the node IP instead, "
+            "so use the TCP result below as the network proof."
         )
 
 # 3. DNS resolution (must match customer Sql private endpoint IP)
@@ -70,3 +72,77 @@ try:
         st.success(f"TCP {PORT} from AKS: SUCCESS")
 except Exception as e:
     st.error(f"TCP {PORT} from AKS: FAILED - {type(e).__name__}: {e}")
+
+# 5. UMI token + ODBC handshake, with and without certificate validation.
+# TrustServerCertificate=yes is a diagnostic only to isolate container
+# CA/TLS inspection issues. Do not keep it in the real app.
+DATABASE = os.environ.get("SYNAPSE_DATABASE", "")
+
+if not DATABASE:
+    st.warning("SYNAPSE_DATABASE not set; skipping token/ODBC test.")
+else:
+    import base64
+    import json
+    import struct
+    import ssl
+
+    st.write("OpenSSL:", ssl.OPENSSL_VERSION)
+
+    try:
+        import pyodbc
+        from azure.identity import DefaultAzureCredential
+
+        st.write("ODBC drivers:", pyodbc.drivers())
+
+        credential = DefaultAzureCredential(
+            exclude_interactive_browser_credential=True
+        )
+        token = credential.get_token(
+            "https://database.windows.net/.default"
+        ).token
+        st.success("UMI token received")
+
+        # Show identity claims only, never the token itself.
+        payload = token.split(".")[1]
+        payload += "=" * (-len(payload) % 4)
+        claims = json.loads(base64.urlsafe_b64decode(payload))
+        st.write(
+            "Token identity:",
+            {
+                k: claims.get(k)
+                for k in ("oid", "appid", "upn", "preferred_username", "aud")
+            },
+        )
+
+        token_bytes = token.encode("utf-16-le")
+        token_struct = struct.pack(
+            f"<I{len(token_bytes)}s", len(token_bytes), token_bytes
+        )
+
+        for trust in ("no", "yes"):
+            conn_str = (
+                "Driver={ODBC Driver 18 for SQL Server};"
+                f"Server=tcp:{SERVER},{PORT};"
+                f"Database={DATABASE};"
+                "Encrypt=yes;"
+                f"TrustServerCertificate={trust};"
+                "Connection Timeout=30;"
+            )
+            try:
+                with pyodbc.connect(
+                    conn_str, attrs_before={1256: token_struct}
+                ) as conn:
+                    row = conn.cursor().execute(
+                        "SELECT DB_NAME() AS db_name"
+                    ).fetchone()
+                st.success(
+                    f"ODBC login TrustServerCertificate={trust}: "
+                    f"SUCCESS, database={row[0]}"
+                )
+                break
+            except Exception as e:
+                st.error(
+                    f"ODBC login TrustServerCertificate={trust}: FAILED - {e}"
+                )
+    except Exception as e:
+        st.error(f"Token/ODBC diagnostic failed: {type(e).__name__}: {e}")
