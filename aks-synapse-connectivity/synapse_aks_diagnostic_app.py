@@ -146,3 +146,54 @@ else:
                 )
     except Exception as e:
         st.error(f"Token/ODBC diagnostic failed: {type(e).__name__}: {e}")
+
+# 6. Raw TDS prelogin: does Synapse answer SQL protocol bytes, or is the
+# connection reset after TCP opens (egress inspection / gateway issue)?
+PRELOGIN = bytes.fromhex(
+    "1201002f00000100"
+    "000015000601001b000102001c000103001d00040400210001ff"
+    "090000000000020000000000000000"
+)
+try:
+    with socket.create_connection((SERVER, PORT), timeout=10) as sock:
+        sock.sendall(PRELOGIN)
+        sock.settimeout(10)
+        response = sock.recv(4096)
+    if response:
+        st.success(
+            f"TDS prelogin response: {len(response)} bytes, "
+            f"first bytes {response[:16].hex()}"
+        )
+    else:
+        st.error("TDS prelogin: connection closed with no response")
+except Exception as e:
+    st.error(f"TDS prelogin FAILED - {type(e).__name__}: {e}")
+
+# 7. Login to master database on same server: isolates dedicated-pool
+# routing from workspace gateway / network path.
+if DATABASE:
+    try:
+        import struct as _struct
+
+        import pyodbc as _pyodbc
+        from azure.identity import DefaultAzureCredential as _Cred
+
+        _token = _Cred(exclude_interactive_browser_credential=True).get_token(
+            "https://database.windows.net/.default"
+        ).token
+        _tb = _token.encode("utf-16-le")
+        _ts = _struct.pack(f"<I{len(_tb)}s", len(_tb), _tb)
+        _conn_str = (
+            "Driver={ODBC Driver 18 for SQL Server};"
+            f"Server=tcp:{SERVER},{PORT};"
+            "Database=master;"
+            "Encrypt=yes;TrustServerCertificate=yes;"
+            "Connection Timeout=30;"
+        )
+        with _pyodbc.connect(_conn_str, attrs_before={1256: _ts}) as _conn:
+            _row = _conn.cursor().execute(
+                "SELECT DB_NAME() AS db_name"
+            ).fetchone()
+        st.success(f"ODBC login to master: SUCCESS, database={_row[0]}")
+    except Exception as e:
+        st.error(f"ODBC login to master: FAILED - {e}")
