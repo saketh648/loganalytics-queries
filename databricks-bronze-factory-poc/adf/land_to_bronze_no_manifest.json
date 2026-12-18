@@ -1,0 +1,201 @@
+{
+  "name": "land_to_bronze_no_manifest",
+  "properties": {
+    "activities": [
+      {
+        "name": "Set_batch_id",
+        "type": "SetVariable",
+        "dependsOn": [],
+        "userProperties": [],
+        "typeProperties": {
+          "variableName": "v_batch_id",
+          "value": {
+            "value": "@formatDateTime(utcNow(), 'yyyyMMdd_HHmmss')",
+            "type": "Expression"
+          },
+          "setSystemVariable": false
+        }
+      },
+      {
+        "name": "Copy_Data",
+        "type": "Copy",
+        "dependsOn": [
+          {
+            "activity": "Set_batch_id",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "userProperties": [],
+        "typeProperties": {
+          "source": {
+            "type": "BinarySource",
+            "storeSettings": {
+              "type": "AzureBlobFSReadSettings",
+              "recursive": true,
+              "enablePartitionDiscovery": false
+            },
+            "formatSettings": {
+              "type": "BinaryReadSettings"
+            }
+          },
+          "sink": {
+            "type": "BinarySink",
+            "storeSettings": {
+              "type": "AzureBlobFSWriteSettings",
+              "copyBehavior": "PreserveHierarchy"
+            },
+            "formatSettings": {
+              "type": "BinaryWriteSettings"
+            }
+          },
+          "enableStaging": false
+        },
+        "inputs": [
+          {
+            "referenceName": "ds_binary_source",
+            "type": "DatasetReference",
+            "parameters": {
+              "container": {
+                "value": "@pipeline().parameters.p_source_container",
+                "type": "Expression"
+              },
+              "folderPath": {
+                "value": "@pipeline().parameters.p_source_folder",
+                "type": "Expression"
+              },
+              "fileName": {
+                "value": "@pipeline().parameters.p_data_file_pattern",
+                "type": "Expression"
+              }
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "referenceName": "ds_binary_sink",
+            "type": "DatasetReference",
+            "parameters": {
+              "container": {
+                "value": "@pipeline().parameters.p_landing_container",
+                "type": "Expression"
+              },
+              "folderPath": {
+                "value": "@concat(pipeline().parameters.p_team_folder, '/incoming/', pipeline().parameters.p_source_name, '/batch_', variables('v_batch_id'))",
+                "type": "Expression"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "Copy_Success",
+        "type": "Copy",
+        "dependsOn": [
+          {
+            "activity": "Copy_Data",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "userProperties": [],
+        "typeProperties": {
+          "source": {
+            "type": "BinarySource",
+            "storeSettings": {
+              "type": "AzureBlobFSReadSettings",
+              "recursive": true,
+              "enablePartitionDiscovery": false
+            },
+            "formatSettings": {
+              "type": "BinaryReadSettings"
+            }
+          },
+          "sink": {
+            "type": "BinarySink",
+            "storeSettings": {
+              "type": "AzureBlobFSWriteSettings",
+              "copyBehavior": "PreserveHierarchy"
+            },
+            "formatSettings": {
+              "type": "BinaryWriteSettings"
+            }
+          },
+          "enableStaging": false
+        },
+        "inputs": [
+          {
+            "referenceName": "ds_binary_source",
+            "type": "DatasetReference",
+            "parameters": {
+              "container": {
+                "value": "@pipeline().parameters.p_landing_container",
+                "type": "Expression"
+              },
+              "folderPath": "_templates",
+              "fileName": "_SUCCESS"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "referenceName": "ds_binary_sink",
+            "type": "DatasetReference",
+            "parameters": {
+              "container": {
+                "value": "@pipeline().parameters.p_landing_container",
+                "type": "Expression"
+              },
+              "folderPath": {
+                "value": "@concat(pipeline().parameters.p_team_folder, '/incoming/', pipeline().parameters.p_source_name, '/batch_', variables('v_batch_id'))",
+                "type": "Expression"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "parameters": {
+      "p_team_folder": {
+        "type": "string"
+      },
+      "p_source_name": {
+        "type": "string"
+      },
+      "p_source_container": {
+        "type": "string"
+      },
+      "p_source_folder": {
+        "type": "string"
+      },
+      "p_data_file_pattern": {
+        "type": "string"
+      },
+      "p_landing_container": {
+        "type": "string"
+      }
+    },
+    "variables": {
+      "v_batch_id": {
+        "type": "String"
+      }
+    },
+    "annotations": []
+  }
+}
