@@ -35,7 +35,7 @@ folderPath (or folder_path, whichever name your sink dataset uses):
 
 container:
 ```
-@pipeline().parameters.p_landing_container
+@pipeline().parameters.p_source_container
 ```
 
 folderPath:

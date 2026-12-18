@@ -86,9 +86,9 @@ Copies one pre-made empty `_SUCCESS` template file into the batch folder,
 so the marker lands last and only if data copy succeeded.
 
 One-time setup: create an empty file named `_SUCCESS` in a template folder,
-e.g. `<landing container>/_templates/_SUCCESS` (upload a 0-byte file once).
+e.g. `<source container>/_templates/_SUCCESS` (upload a 0-byte file once; source container, so no landing-container UI access needed).
 - Source dataset `ds_binary_source`:
-  - container: `@pipeline().parameters.p_landing_container`
+  - container: `@pipeline().parameters.p_source_container`
   - folderPath: `_templates`
   - fileName: `_SUCCESS`
 - Sink dataset `ds_binary_sink`: same container + folderPath expression

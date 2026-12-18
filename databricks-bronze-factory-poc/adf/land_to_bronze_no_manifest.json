@@ -145,7 +145,7 @@
             "type": "DatasetReference",
             "parameters": {
               "container": {
-                "value": "@pipeline().parameters.p_landing_container",
+                "value": "@pipeline().parameters.p_source_container",
                 "type": "Expression"
               },
               "folderPath": "_templates",
