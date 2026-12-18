@@ -148,7 +148,7 @@
                 "value": "@pipeline().parameters.p_source_container",
                 "type": "Expression"
               },
-              "folderPath": "_templates",
+              "folderPath": "special_projects/_templates",
               "fileName": "_SUCCESS"
             }
           }

@@ -40,7 +40,7 @@ container:
 
 folderPath:
 ```
-_templates
+special_projects/_templates
 ```
 
 fileName:
