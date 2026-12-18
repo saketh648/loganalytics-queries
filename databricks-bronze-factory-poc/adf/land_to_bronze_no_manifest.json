@@ -41,6 +41,10 @@
             "storeSettings": {
               "type": "AzureBlobFSReadSettings",
               "recursive": true,
+              "wildcardFileName": {
+                "value": "@pipeline().parameters.p_data_file_pattern",
+                "type": "Expression"
+              },
               "enablePartitionDiscovery": false
             },
             "formatSettings": {
@@ -72,10 +76,7 @@
                 "value": "@pipeline().parameters.p_source_folder",
                 "type": "Expression"
               },
-              "fileName": {
-                "value": "@pipeline().parameters.p_data_file_pattern",
-                "type": "Expression"
-              }
+              "fileName": ""
             }
           }
         ],

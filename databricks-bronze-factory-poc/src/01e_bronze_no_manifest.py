@@ -57,7 +57,8 @@ spark.sql(f"""CREATE TABLE IF NOT EXISTS {control_table} (
   manifest_path STRING, total_files BIGINT, total_rows BIGINT,
   processed_at TIMESTAMP, status STRING, content_hash STRING) USING DELTA""")
 # Migrate control table created by manifest version (01d) if needed.
-spark.sql(f"ALTER TABLE {control_table} ADD COLUMNS IF NOT EXISTS (content_hash STRING)")
+if "content_hash" not in spark.table(control_table).columns:
+    spark.sql(f"ALTER TABLE {control_table} ADD COLUMNS (content_hash STRING)")
 
 _use_dbutils_fs = True
 def list_recursive(path):
