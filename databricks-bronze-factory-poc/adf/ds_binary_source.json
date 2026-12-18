@@ -1,1 +1,39 @@
-{"name":"ds_binary_source","properties":{"annotations":[],"linkedServiceName":{"referenceName":"REPLACE_WITH_YOUR_ADLS_LINKED_SERVICE","type":"LinkedServiceReference"},"parameters":{"container":{"type":"string"},"fileName":{"type":"string"},"folderPath":{"type":"string"}},"type":"Binary","typeProperties":{"compression":{"type":"None"},"location":{"fileName":{"type":"Expression","value":"@dataset().fileName"},"fileSystem":{"type":"Expression","value":"@dataset().container"},"folderPath":{"type":"Expression","value":"@dataset().folderPath"},"type":"AzureBlobFSLocation"}}}}
+{
+  "name": "ds_binary_source",
+  "properties": {
+    "annotations": [],
+    "linkedServiceName": {
+      "referenceName": "REPLACE_WITH_YOUR_ADLS_LINKED_SERVICE",
+      "type": "LinkedServiceReference"
+    },
+    "parameters": {
+      "container": {
+        "type": "string"
+      },
+      "fileName": {
+        "type": "string"
+      },
+      "folderPath": {
+        "type": "string"
+      }
+    },
+    "type": "Binary",
+    "typeProperties": {
+      "location": {
+        "fileName": {
+          "type": "Expression",
+          "value": "@dataset().fileName"
+        },
+        "fileSystem": {
+          "type": "Expression",
+          "value": "@dataset().container"
+        },
+        "folderPath": {
+          "type": "Expression",
+          "value": "@dataset().folderPath"
+        },
+        "type": "AzureBlobFSLocation"
+      }
+    }
+  }
+}

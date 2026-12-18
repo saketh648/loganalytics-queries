@@ -1,1 +1,32 @@
-{"name":"ds_binary_sink","properties":{"annotations":[],"linkedServiceName":{"referenceName":"REPLACE_WITH_YOUR_ADLS_LINKED_SERVICE","type":"LinkedServiceReference"},"parameters":{"container":{"type":"string"},"folderPath":{"type":"string"}},"type":"Binary","typeProperties":{"compression":{"type":"None"},"location":{"fileSystem":{"type":"Expression","value":"@dataset().container"},"folderPath":{"type":"Expression","value":"@dataset().folderPath"},"type":"AzureBlobFSLocation"}}}}
+{
+  "name": "ds_binary_sink",
+  "properties": {
+    "annotations": [],
+    "linkedServiceName": {
+      "referenceName": "REPLACE_WITH_YOUR_ADLS_LINKED_SERVICE",
+      "type": "LinkedServiceReference"
+    },
+    "parameters": {
+      "container": {
+        "type": "string"
+      },
+      "folderPath": {
+        "type": "string"
+      }
+    },
+    "type": "Binary",
+    "typeProperties": {
+      "location": {
+        "fileSystem": {
+          "type": "Expression",
+          "value": "@dataset().container"
+        },
+        "folderPath": {
+          "type": "Expression",
+          "value": "@dataset().folderPath"
+        },
+        "type": "AzureBlobFSLocation"
+      }
+    }
+  }
+}
