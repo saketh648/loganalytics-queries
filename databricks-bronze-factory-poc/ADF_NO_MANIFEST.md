@@ -14,8 +14,8 @@ marker LAST. Databricks notebook `src/01e_bronze_no_manifest.py` discovers
 Example:
 
 ```text
-marketing_data_products/incoming/airports/batch_20261218_001/airports_001.csv
-marketing_data_products/incoming/airports/batch_20261218_001/_SUCCESS
+special_projects/incoming/airports/batch_20261218_001/airports_001.csv
+special_projects/incoming/airports/batch_20261218_001/_SUCCESS
 ```
 
 - Same source path every run; new `batch_<id>` subfolder per run.
@@ -29,7 +29,7 @@ marketing_data_products/incoming/airports/batch_20261218_001/_SUCCESS
 
 | Parameter | Type | Example |
 |---|---|---|
-| `p_team_folder` | String | `marketing_data_products` |
+| `p_team_folder` | String | `special_projects` |
 | `p_source_name` | String | `airports` |
 | `p_source_container` | String | source container name |
 | `p_source_folder` | String | folder in source container holding the files |
@@ -107,7 +107,7 @@ ADF landing window.
 
 | Parameter | Value |
 |---|---|
-| `team_incoming_path` | `abfss://<container>@<account>.dfs.core.windows.net/marketing_data_products/incoming/` |
+| `team_incoming_path` | `abfss://<container>@<account>.dfs.core.windows.net/special_projects/incoming/` |
 | `bronze_schema` | `<catalog>.bronze` |
 | `control_table` | `<catalog>.bronze._ingestion_control` |
 | `allowed_sources` | `airports,sample_flights` (optional; empty = all) |

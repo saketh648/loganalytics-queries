@@ -7,7 +7,7 @@
 # MAGIC   <team>/incoming/<source>/batch_<batch_id>/<data files>
 # MAGIC   <team>/incoming/<source>/batch_<batch_id>/_SUCCESS   <- landed LAST by ADF
 # MAGIC
-# MAGIC Example: marketing_data_products/incoming/airports/batch_20261218_001/
+# MAGIC Example: special_projects/incoming/airports/batch_20261218_001/
 # MAGIC   -> bronze table <catalog>.<bronze_schema>.airports, batch 20261218_001
 # MAGIC
 # MAGIC Different location for a source? Add it to registry_json parameter:
