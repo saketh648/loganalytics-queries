@@ -16,10 +16,10 @@
         "userProperties": [],
         "typeProperties": {
           "url": {
-            "value": "@concat('https://', pipeline().parameters.p_storage_account, '.blob.core.windows.net/', pipeline().parameters.p_container, '/', pipeline().parameters.p_folder, '/', pipeline().parameters.p_file)",
+            "value": "@concat('https://', pipeline().parameters.p_storage_account, '.blob.core.windows.net/', pipeline().parameters.p_container, '?resttype=container&comp=list&prefix=', pipeline().parameters.p_folder, '/', pipeline().parameters.p_file)",
             "type": "Expression"
           },
-          "method": "HEAD",
+          "method": "GET",
           "headers": {
             "x-ms-version": "2021-06-08"
           },
@@ -27,7 +27,8 @@
             "type": "MSI",
             "resource": "https://storage.azure.com/"
           }
-        }
+        },
+        "description": "List Blobs (metadata only, does not update last access). Check output body XML <LastAccessTime>."
       },
       {
         "name": "Copy_Read_File",
@@ -126,10 +127,10 @@
         "userProperties": [],
         "typeProperties": {
           "url": {
-            "value": "@concat('https://', pipeline().parameters.p_storage_account, '.blob.core.windows.net/', pipeline().parameters.p_container, '/', pipeline().parameters.p_folder, '/', pipeline().parameters.p_file)",
+            "value": "@concat('https://', pipeline().parameters.p_storage_account, '.blob.core.windows.net/', pipeline().parameters.p_container, '?resttype=container&comp=list&prefix=', pipeline().parameters.p_folder, '/', pipeline().parameters.p_file)",
             "type": "Expression"
           },
-          "method": "HEAD",
+          "method": "GET",
           "headers": {
             "x-ms-version": "2021-06-08"
           },
@@ -137,47 +138,8 @@
             "type": "MSI",
             "resource": "https://storage.azure.com/"
           }
-        }
-      },
-      {
-        "name": "Set_Before_Access",
-        "type": "SetVariable",
-        "dependsOn": [
-          {
-            "activity": "Web_After",
-            "dependencyConditions": [
-              "Succeeded"
-            ]
-          }
-        ],
-        "userProperties": [],
-        "typeProperties": {
-          "variableName": "v_before_access",
-          "value": {
-            "value": "@activity('Web_Before').output.headers['x-ms-last-access-time']",
-            "type": "Expression"
-          }
-        }
-      },
-      {
-        "name": "Set_After_Access",
-        "type": "SetVariable",
-        "dependsOn": [
-          {
-            "activity": "Set_Before_Access",
-            "dependencyConditions": [
-              "Succeeded"
-            ]
-          }
-        ],
-        "userProperties": [],
-        "typeProperties": {
-          "variableName": "v_after_access",
-          "value": {
-            "value": "@activity('Web_After').output.headers['x-ms-last-access-time']",
-            "type": "Expression"
-          }
-        }
+        },
+        "description": "List Blobs (metadata only, does not update last access). Check output body XML <LastAccessTime>."
       }
     ],
     "parameters": {
@@ -197,14 +159,6 @@
         "type": "String"
       },
       "p_sink_folder": {
-        "type": "String"
-      }
-    },
-    "variables": {
-      "v_before_access": {
-        "type": "String"
-      },
-      "v_after_access": {
         "type": "String"
       }
     },

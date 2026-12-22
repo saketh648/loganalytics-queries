@@ -1,12 +1,16 @@
 # ADLS Last Access Time Test (ADF)
 
-Tests whether an ADF Copy read updates a file's `x-ms-last-access-time`
-(LastAccessTime) in Azure Data Lake Storage Gen2 / Blob storage, when
+Tests whether an ADF Copy read updates a file's `LastAccessTime`
+in Azure Data Lake Storage Gen2 / Blob storage, when
 **access time tracking is enabled** on the storage account
 (Data management > Lifecycle management > Enable access tracking).
 
-Flow: `Web_Before` (HEAD) -> `Copy_Read_File` (Binary copy) -> `Web_After` (HEAD)
--> compare before/after last-access timestamps.
+Flow: `Web_Before` (GET List Blobs) -> `Copy_Read_File` (Binary copy) ->
+`Web_After` (GET List Blobs) -> compare before/after `<LastAccessTime>`
+in the Web output body XML.
+
+Note: ADF Web activity does **not** support HEAD method (`Invalid http head`).
+That is why this uses GET List Blobs instead of HEAD / Get Blob Properties.
 
 ## 1. Check HNS (hierarchical namespace) is enabled
 
@@ -31,7 +35,7 @@ only apply there — versioning is not supported on HNS accounts).
 - Access time tracking enabled on the storage account (see above).
 - ADF managed identity permissions:
   - **Storage Blob Data Reader** on the source container/account
-    (needed for HEAD + Copy source read).
+    (needed for List Blobs + Copy source read).
   - **Storage Blob Data Contributor** on the sink container
     (Copy writes the test file there; Reader is enough if sink already
     allows write another way — Contributor is the safe default).
@@ -64,26 +68,34 @@ only apply there — versioning is not supported on HNS accounts).
 
 ## 4. Interpret before/after
 
+Web activities call List Blobs:
+
+```text
+GET https://<p_storage_account>.blob.core.windows.net/<p_container>?resttype=container&comp=list&prefix=<p_folder>/<p_file>
+```
+
+Authentication: Managed Identity, resource `https://storage.azure.com/`,
+header `x-ms-version: 2021-06-08`. In ADF UI: Web activity > Settings >
+Method **GET** (not HEAD), URL = expression above with pipeline
+parameters, Authentication = Managed Identity, Resource =
+`https://storage.azure.com/`, add header `x-ms-version` = `2021-06-08`.
+
 - Open `Web_Before` output and `Web_After` output in the pipeline run.
-- Compare response header `x-ms-last-access-time`.
-  - After > Before (moves to today): ADF read updated last-access. Pass.
+- In output **body XML**, find your blob's `<Properties>` and compare:
+  - `<LastAccessTime>...</LastAccessTime>` — main value
+  - Also: `<Creation-Time>`, `<Last-Modified>`, `<Content-Length>`
+  - After > Before (moves to today): ADF Copy read updated last-access. Pass.
   - Same value: file was probably already read within 24h, tracking is
     off, or the read did not count. Re-test next day with a fresh file.
-  - Header missing: tracking not enabled, or file never accessed since
-    tracking was enabled.
-- Also useful headers: `x-ms-creation-time`, `Last-Modified`,
-  `Content-Length`.
-- Pipeline variables `v_before_access` / `v_after_access` are set from
-  `activity('Web_Before').output.headers['x-ms-last-access-time']`
-  (same for Web_After). Web activity output header access can vary by
-  ADF version — if Set variable fails or is empty, ignore the variables
-  and read the raw Web activity output headers directly; the HEAD
-  responses are the evidence.
+  - `<LastAccessTime>` missing: tracking not enabled, or file never
+    accessed since tracking was enabled.
+  - Multiple `<Blob>` entries: prefix matched more than one file —
+    check the `<Name>` matches `p_folder/p_file` exactly.
 
-Note: HEAD / Get Blob Properties does **not** itself update
-LastAccessTime. Only the Copy data read does. Get Metadata activity
-cannot return last-access (only created/lastModified/size), which is
-why this pipeline uses Web HEAD.
+Note: List Blobs is a metadata operation and should **not** itself
+update LastAccessTime. Only the Copy data read is the trigger.
+Get Metadata activity cannot return last-access (only
+created/lastModified/size), which is why this pipeline uses Web GET.
 
 ## 5. Caveats
 
