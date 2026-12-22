@@ -1,0 +1,29 @@
+// Find who/what last accessed ADLS Gen2 / Blob files.
+// Run in the Log Analytics workspace that receives the storage account's
+// blob diagnostic logs (Storage Read / audit category).
+// Read-only query. Safe to run against production logs.
+//
+// Change the time window below to around the LastAccessTime you observed
+// (UTC), and optionally uncomment the AccountName filter to scope to one
+// storage account. Replace <storage_account> with your account name.
+//
+// Note: LastAccessTime updates only on the first read in a 24-hour window,
+// so the caller at that timestamp is the first reader that day, not
+// necessarily the most recent reader.
+
+// 1) Summary: which process/identity did GetBlob reads in the window?
+StorageBlobLogs
+| where TimeGenerated between (datetime(2026-12-22T09:00:00Z) .. datetime(2026-12-22T09:10:00Z))
+// | where AccountName == "<storage_account>"
+| where OperationName == "GetBlob"
+| summarize Files = count() by UserAgentHeader, CallerIpAddress, AuthenticationType, RequesterObjectId
+| order by Files desc
+
+// 2) Detail: individual file reads in the window
+StorageBlobLogs
+| where TimeGenerated between (datetime(2026-12-22T09:00:00Z) .. datetime(2026-12-22T09:10:00Z))
+// | where AccountName == "<storage_account>"
+| where OperationName == "GetBlob"
+| project TimeGenerated, OperationName, Uri, UserAgentHeader, CallerIpAddress, AuthenticationType, RequesterObjectId
+| order by TimeGenerated asc
+| take 100

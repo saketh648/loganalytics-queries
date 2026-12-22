@@ -107,3 +107,39 @@ created/lastModified/size), which is why this pipeline uses Web GET.
 - Lifecycle policies tier/delete by last access; they do not compress.
   Compression needs a custom job.
 - Delete the sink test copy after the run if not needed.
+
+## 6. Who accessed it? Storage diagnostic logs
+
+File metadata shows *when*, not *who*. To identify the process/identity
+behind a LastAccessTime, use storage diagnostic logs.
+
+Check logging is enabled: Storage account > **Monitoring** >
+**Diagnostic settings** > blob service setting > category group **audit**
+(Storage Read / Storage Write / Storage Delete) > **Send to Log Analytics
+workspace**. If it is not enabled, past access cannot be identified —
+only access after enabling. Do not change the setting without owner
+approval; just check it.
+
+Then open that Log Analytics workspace > **Logs** and run
+[`logs/find_last_access_caller.kql`](logs/find_last_access_caller.kql).
+Change the UTC time window to around the observed LastAccessTime, and
+uncomment the `AccountName` filter if the workspace receives logs from
+multiple storage accounts. Query the workspace for the **same storage
+account** where the files were checked.
+
+- This KQL is read-only and safe to run against production logs.
+- Do **not** run the ADF test pipeline in production to investigate —
+  the log query needs no pipeline.
+- Interpret results:
+  - `UserAgentHeader` usually names the client/process (ADF, Spark/
+    Databricks, catalog scanner, backup, antivirus, etc.).
+  - `RequesterObjectId` is the Entra user/service principal object ID —
+    look it up in Microsoft Entra ID to name the identity.
+  - `CallerIpAddress` + `AuthenticationType` help distinguish managed
+    identity / service principal / account key / SAS access.
+- Warning sign: many files in different folders with the **identical**
+  LastAccessTime second suggests one scheduled batch/scan read them all.
+  If a daily scanner does actual `GetBlob` reads of every file,
+  LastAccessTime never ages, so inactivity-based lifecycle tiering
+  (e.g. tier after 14/30 days) will never trigger. Identify and exclude
+  or fix that scanner before relying on last-access for cleanup.
