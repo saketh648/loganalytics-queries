@@ -1,0 +1,39 @@
+{
+  "name": "ds_binary_adls_param",
+  "properties": {
+    "annotations": [],
+    "linkedServiceName": {
+      "referenceName": "ls_adls_gen2",
+      "type": "LinkedServiceReference"
+    },
+    "parameters": {
+      "container": {
+        "type": "String"
+      },
+      "file": {
+        "type": "String"
+      },
+      "folder": {
+        "type": "String"
+      }
+    },
+    "type": "Binary",
+    "typeProperties": {
+      "location": {
+        "fileName": {
+          "type": "Expression",
+          "value": "@dataset().file"
+        },
+        "fileSystem": {
+          "type": "Expression",
+          "value": "@dataset().container"
+        },
+        "folderPath": {
+          "type": "Expression",
+          "value": "@dataset().folder"
+        },
+        "type": "AzureBlobFSLocation"
+      }
+    }
+  }
+}
