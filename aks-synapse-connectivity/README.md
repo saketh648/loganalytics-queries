@@ -106,3 +106,65 @@ ALTER ROLE db_datareader ADD MEMBER [<umi-name>];
 The pod must actually receive the UMI, for example through AKS Workload
 Identity with the service account annotated with the UMI client ID, and the
 app must request tokens for that identity.
+
+## Istio egress allowlist (separate from NSG)
+
+If the deployment values hold an `egressRules.hosts` allowlist with
+`networkPolicy.enabled: true`, HTTPS entries on port 443 do not permit
+Synapse SQL. Symptom: raw TCP 1433 succeeds (sidecar accepts the socket)
+but ODBC fails `08001` error 26 handshake before login, with both
+`TrustServerCertificate=no` and `yes` (certificate validation ruled out),
+while DNS, pool Online status and UMI token are all correct.
+
+Add the Synapse host with protocol `tcp` (TDS is not HTTP), matching the
+resolution setting the chart already uses for private-endpoint hosts:
+
+```yaml
+egressRules:
+  hosts:
+    - name: <workspace>.sql.azuresynapse.net
+      port: 1433
+      protocol: tcp
+      resolution: NONE
+      mTLS: false
+```
+
+After deploy syncs, wait about a minute for ServiceEntry/NetworkPolicy
+propagation, then rerun the diagnostic login before the table query.
+Excluding port 1433 from sidecar interception alone is not enough while
+NetworkPolicy is enabled; the platform must support TCP egress or allow
+NetworkPolicy egress to the private endpoint IP `/32` on port 1433 plus
+the exclusion.
+
+## Entra ID login for the Streamlit UI
+
+`entra_auth.py` gates the UI with Entra ID OIDC authorization-code flow:
+only members of approved groups (`ALLOWED_GROUP_IDS`, group object IDs)
+reach the data, the employee name is displayed, and logout returns to the
+app. `synapse_reader_app.py` combines it with the UMI Synapse read; the
+employee identity never queries Synapse directly.
+
+App registration checklist:
+
+- Web redirect URI exactly `https://<app-host>/oauth2callback`
+- ID tokens enabled; groups claim configured in Token configuration
+- Post-logout redirect URI = app URL
+- Client secret in Kubernetes secret / Key Vault CSI, never in git/values
+- Egress allowlist must include `login.microsoftonline.com:443` https
+
+Environment variables: `OIDC_TENANT_ID`, `OIDC_CLIENT_ID`,
+`OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI`, `APP_URL`,
+`ALLOWED_GROUP_IDS`, plus `SYNAPSE_SERVER`, `SYNAPSE_DATABASE`,
+`SYNAPSE_TABLE`. Packages in `requirements.txt`; ODBC Driver 18 must be
+in the container image.
+
+## Files
+
+- `synapse_dns_tcp_test.py` — DNS + TCP 1433 from the pod
+- `synapse_umi_login_test.py` — UMI token + SQL login probe
+- `synapse_aks_diagnostic_app.py` — Streamlit diagnostic: pod IP, DNS,
+  TCP, token claims, ODBC login (cert on/off), TDS prelogin, master login
+- `synapse_top5_reader_app.py` — TOP 5 reader, UMI only, no UI login
+- `entra_auth.py` — Entra OIDC login, group check, name, logout
+- `synapse_reader_app.py` — combined app: Entra login + UMI TOP 5 read
+- `requirements.txt` — Python packages
